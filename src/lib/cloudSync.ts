@@ -32,6 +32,22 @@ export type CloudCollection =
   | "notes";
 
 let cloudSupported: boolean | null = null;
+let pendingMutations = 0;
+let lastMutationAt = 0;
+const MUTATION_SETTLE_MS = 2500;
+
+function trackMutation(task: Promise<unknown>): void {
+  pendingMutations += 1;
+  lastMutationAt = Date.now();
+  void task
+    .catch(() => {
+      // 忽略瞬时网络波动
+    })
+    .finally(() => {
+      pendingMutations = Math.max(0, pendingMutations - 1);
+      lastMutationAt = Date.now();
+    });
+}
 
 function isProbablyStaticGithubPages(): boolean {
   if (typeof window === "undefined") return false;
@@ -81,7 +97,12 @@ export async function uploadDataUrlToCloud(dataUrl: string): Promise<string> {
 export async function pullCloudSnapshot(): Promise<boolean> {
   if (typeof window === "undefined") return false;
   if (cloudSupported === false || isProbablyStaticGithubPages()) return false;
+  // 若本地仍有写请求在途或刚刚完成写入，跳过本次轮询拉取，防止旧快照覆盖新提交的数据
+  if (pendingMutations > 0 || Date.now() - lastMutationAt < MUTATION_SETTLE_MS) {
+    return false;
+  }
 
+  const pullStartedAt = Date.now();
   try {
     const res = await fetch("/api/records", {
       method: "GET",
@@ -105,6 +126,11 @@ export async function pullCloudSnapshot(): Promise<boolean> {
 
     if (!payload?.ok || !payload.collections) return false;
     cloudSupported = true;
+
+    // 若拉取过程中用户触发了新的写操作，则放弃覆盖本次旧快照
+    if (pendingMutations > 0 || lastMutationAt > pullStartedAt) {
+      return false;
+    }
 
     // 1. 同步站点纪念日与昵称配置
     if (payload.config) {
@@ -192,13 +218,13 @@ export function pushCloudRecord(
   if (typeof window === "undefined") return;
   if (cloudSupported === false || isProbablyStaticGithubPages()) return;
 
-  void fetch("/api/records", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ collection, id, data }),
-  }).catch(() => {
-    // 忽略瞬时网络波动
-  });
+  trackMutation(
+    fetch("/api/records", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ collection, id, data }),
+    })
+  );
 }
 
 /**
@@ -209,11 +235,11 @@ export function deleteCloudRecord(collection: CloudCollection, id: string): void
   if (cloudSupported === false || isProbablyStaticGithubPages()) return;
 
   const params = new URLSearchParams({ collection, id });
-  void fetch(`/api/records?${params.toString()}`, {
-    method: "DELETE",
-  }).catch(() => {
-    // 忽略瞬时网络波动
-  });
+  trackMutation(
+    fetch(`/api/records?${params.toString()}`, {
+      method: "DELETE",
+    })
+  );
 }
 
 /**
@@ -226,11 +252,13 @@ export function pushCloudSiteConfig(data: {
   if (typeof window === "undefined") return;
   if (cloudSupported === false || isProbablyStaticGithubPages()) return;
 
-  void fetch("/api/records", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ collection: "config", data }),
-  }).catch(() => {});
+  trackMutation(
+    fetch("/api/records", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ collection: "config", data }),
+    })
+  );
 }
 
 /**
@@ -240,9 +268,11 @@ export function pushCloudMissEvent(partner: "partner1" | "partner2"): void {
   if (typeof window === "undefined") return;
   if (cloudSupported === false || isProbablyStaticGithubPages()) return;
 
-  void fetch("/api/records", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ collection: "misses", partner }),
-  }).catch(() => {});
+  trackMutation(
+    fetch("/api/records", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ collection: "misses", partner }),
+    })
+  );
 }

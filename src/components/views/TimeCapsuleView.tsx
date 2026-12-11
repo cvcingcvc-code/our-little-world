@@ -22,6 +22,7 @@ import {
 export default function TimeCapsuleView() {
   const { isAuthenticated, refreshKey, triggerRefresh } = useApp();
   const [capsules, setCapsules] = useState<TimeCapsule[]>([]);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   // 模态框与表单
   const [modalOpen, setModalOpen] = useState(false);
@@ -35,6 +36,7 @@ export default function TimeCapsuleView() {
 
   useEffect(() => {
     setCapsules(getTimeCapsules(isAuthenticated));
+    setNowMs(Date.now());
   }, [isAuthenticated, refreshKey]);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -62,7 +64,7 @@ export default function TimeCapsuleView() {
   };
 
   const getRemainingDays = (unlockDateStr: string) => {
-    const diff = new Date(unlockDateStr).getTime() - Date.now();
+    const diff = new Date(unlockDateStr).getTime() - nowMs;
     if (diff <= 0) return 0;
     return Math.ceil(diff / (1000 * 60 * 60 * 24));
   };

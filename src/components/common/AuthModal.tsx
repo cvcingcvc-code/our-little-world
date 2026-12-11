@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useApp } from "@/context/AppContext";
 import {
   Heart,
@@ -25,6 +25,15 @@ export default function AuthModal({
   const [partner1, setPartner1] = useState("");
   const [partner2, setPartner2] = useState("");
   const [settingsSaved, setSettingsSaved] = useState(false);
+  const saveTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (isOpen) {
@@ -38,11 +47,16 @@ export default function AuthModal({
 
   const handleSaveSettings = (e: React.FormEvent) => {
     e.preventDefault();
-    if (customStartDate) saveActiveSiteStartDate(customStartDate);
-    if (partner1 && partner2) saveActiveCoupleNames(partner1, partner2);
+    saveActiveSiteStartDate(customStartDate.trim());
+    const cleanP1 = partner1.trim().slice(0, 24);
+    const cleanP2 = partner2.trim().slice(0, 24);
+    if (cleanP1 && cleanP2) saveActiveCoupleNames(cleanP1, cleanP2);
     setSettingsSaved(true);
     triggerRefresh();
-    setTimeout(() => setSettingsSaved(false), 2000);
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+    }
+    saveTimerRef.current = window.setTimeout(() => setSettingsSaved(false), 2000);
   };
 
   return (
@@ -86,6 +100,7 @@ export default function AuthModal({
                 <label className="text-[11px] text-[var(--theme-text-secondary)]">TA 的昵称</label>
                 <input
                   type="text"
+                  maxLength={24}
                   value={partner1}
                   onChange={(e) => setPartner1(e.target.value)}
                   placeholder="如：宝贝"
@@ -97,6 +112,7 @@ export default function AuthModal({
                 <label className="text-[11px] text-[var(--theme-text-secondary)]">我的昵称</label>
                 <input
                   type="text"
+                  maxLength={24}
                   value={partner2}
                   onChange={(e) => setPartner2(e.target.value)}
                   placeholder="如：先生"

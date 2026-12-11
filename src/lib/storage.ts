@@ -12,7 +12,6 @@ import {
   DiaryEntry,
   StarMemory,
   TimeCapsule,
-  Anniversary,
   SecretNote,
   RandomDateIdea,
   Achievement,
@@ -26,7 +25,6 @@ import {
   initialDiaries,
   initialStarMemories,
   initialTimeCapsules,
-  initialAnniversaries,
   initialNotes,
   defaultRandomDates,
 } from "@/data/mockData";

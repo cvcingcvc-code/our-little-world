@@ -54,7 +54,10 @@
 - **动效引擎**：Canvas 物理飘雪粒子 + Canvas 动态星空 + canvas-confetti
 - **音频引擎**：Web Audio API
 - **图标系统**：Lucide React
-- **部署平台**：Vercel CI/CD 自动部署
+- **部署平台**：
+  - **Netlify（国内直连 + 双人跨设备云同步主力站）**：`https://our-little-world-244h.netlify.app`（搭载 Netlify Functions + `@netlify/blobs` 强一致云存储，支持照片上传与全模块双人多设备实时共享）
+  - **GitHub Pages（纯静态镜像）**：`https://cvcingcvc-code.github.io/our-little-world/`
+  - **Vercel CI/CD**：`https://our-little-world-five-zeta.vercel.app`
 
 ---
 

@@ -6,9 +6,12 @@
 - **产品定位**：电影级日系动漫恋爱纪念博物馆
 - **本地开发路径**：`E:\Projects\our-little-world`
 - **目标 GitHub 仓库**：`https://github.com/cvcingcvc-code/our-little-world.git`
-- **线上生产环境**：`https://our-little-world-five-zeta.vercel.app`
+- **线上生产环境**：
+  - **Netlify 双人云同步站（推荐国内直连）**：`https://our-little-world-244h.netlify.app`
+  - **GitHub Pages 静态站**：`https://cvcingcvc-code.github.io/our-little-world/`
+  - **Vercel 站点**：`https://our-little-world-five-zeta.vercel.app`
 - **默认工作分支**：`main`
-- **核心技术栈**：Next.js 16 + React 19 + TypeScript + Tailwind CSS 4 + @tailwindcss/postcss + Lucide Icons + Canvas + Web Audio API
+- **核心技术栈**：Next.js 16 + React 19 + TypeScript + Tailwind CSS 4 + Netlify Functions + `@netlify/blobs` + Canvas + Web Audio API
 
 ---
 

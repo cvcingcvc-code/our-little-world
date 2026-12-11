@@ -4,6 +4,8 @@
  * 既保证视觉细腻度，又避免超出浏览器与服务端负载
  */
 
+import { uploadDataUrlToCloud } from "./cloudSync";
+
 export interface ProcessedImageResult {
   dataUrl: string;
   width: number;
@@ -59,13 +61,25 @@ export async function processImageFile(
 
         const compressedSize = Math.round((dataUrl.length * 3) / 4);
 
-        resolve({
-          dataUrl,
-          width,
-          height,
-          originalSize: file.size,
-          compressedSize,
-        });
+        uploadDataUrlToCloud(dataUrl)
+          .then((finalUrl) => {
+            resolve({
+              dataUrl: finalUrl,
+              width,
+              height,
+              originalSize: file.size,
+              compressedSize,
+            });
+          })
+          .catch(() => {
+            resolve({
+              dataUrl,
+              width,
+              height,
+              originalSize: file.size,
+              compressedSize,
+            });
+          });
       };
       img.src = e.target?.result as string;
     };

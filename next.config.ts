@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const isGithubPages = process.env.GITHUB_PAGES === "true";
+const isNetlify = process.env.NETLIFY === "true";
 const repoBasePath = "/our-little-world";
 
 const nextConfig: NextConfig = {
@@ -11,12 +12,17 @@ const nextConfig: NextConfig = {
         assetPrefix: `${repoBasePath}/`,
         trailingSlash: true,
       }
+    : isNetlify
+    ? {
+        output: "export",
+        trailingSlash: true,
+      }
     : {}),
   env: {
     NEXT_PUBLIC_BASE_PATH: isGithubPages ? repoBasePath : "",
   },
   images: {
-    unoptimized: isGithubPages,
+    unoptimized: isGithubPages || isNetlify,
     remotePatterns: [
       {
         protocol: "https",

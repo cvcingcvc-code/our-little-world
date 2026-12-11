@@ -1,4 +1,5 @@
 import { SiteConfig } from "@/types";
+import { pushCloudSiteConfig } from "@/lib/cloudSync";
 
 export const defaultSiteConfig: SiteConfig = {
   name: "Our Little World",
@@ -43,10 +44,12 @@ export function getActiveSiteConfig(): SiteConfig {
 export function saveActiveSiteStartDate(dateStr: string): void {
   if (typeof window === "undefined") return;
   localStorage.setItem(SITE_STORAGE_KEYS.START_DATE, dateStr);
+  pushCloudSiteConfig({ startDate: dateStr });
 }
 
 export function saveActiveCoupleNames(p1: string, p2: string): void {
   if (typeof window === "undefined") return;
   localStorage.setItem(SITE_STORAGE_KEYS.COUPLE_P1, p1);
   localStorage.setItem(SITE_STORAGE_KEYS.COUPLE_P2, p2);
+  pushCloudSiteConfig({ coupleNames: { partner1: p1, partner2: p2 } });
 }

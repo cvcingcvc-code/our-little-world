@@ -31,6 +31,11 @@ import {
   defaultRandomDates,
 } from "@/data/mockData";
 import { getActiveSiteConfig } from "@/config/site";
+import {
+  pushCloudRecord,
+  deleteCloudRecord,
+  pushCloudMissEvent,
+} from "@/lib/cloudSync";
 
 const STORAGE_KEYS = {
   PHOTOS: "olw_store_photos_v2",
@@ -79,9 +84,18 @@ export function savePhoto(photo: Omit<PhotoItem, "id" | "createdAt"> & { id?: st
   const current = getPhotos(true);
   const now = Date.now();
   if (photo.id) {
-    const updated = current.map((p) => (p.id === photo.id ? { ...p, ...photo } : p));
+    let savedItem: PhotoItem | null = null;
+    const updated = current.map((p) => {
+      if (p.id === photo.id) {
+        savedItem = { ...p, ...photo };
+        return savedItem;
+      }
+      return p;
+    });
     safeSetItem(STORAGE_KEYS.PHOTOS, updated);
-    return { ...photo, id: photo.id, createdAt: now } as PhotoItem;
+    const result = savedItem || ({ ...photo, id: photo.id, createdAt: now } as PhotoItem);
+    pushCloudRecord("photos", result.id, result);
+    return result;
   }
   const newPhoto: PhotoItem = {
     ...photo,
@@ -90,25 +104,30 @@ export function savePhoto(photo: Omit<PhotoItem, "id" | "createdAt"> & { id?: st
   };
   const updated = [newPhoto, ...current];
   safeSetItem(STORAGE_KEYS.PHOTOS, updated);
+  pushCloudRecord("photos", newPhoto.id, newPhoto);
   return newPhoto;
 }
 
 export function deletePhoto(id: string): void {
   const current = getPhotos(true);
   safeSetItem(STORAGE_KEYS.PHOTOS, current.filter((p) => p.id !== id));
+  deleteCloudRecord("photos", id);
 }
 
 export function togglePhotoFavorite(id: string): boolean {
   const current = getPhotos(true);
   let nextState = false;
+  let targetItem: PhotoItem | null = null;
   const updated = current.map((p) => {
     if (p.id === id) {
       nextState = !p.isFavorite;
-      return { ...p, isFavorite: nextState };
+      targetItem = { ...p, isFavorite: nextState };
+      return targetItem;
     }
     return p;
   });
   safeSetItem(STORAGE_KEYS.PHOTOS, updated);
+  if (targetItem) pushCloudRecord("photos", id, targetItem);
   return nextState;
 }
 
@@ -123,9 +142,18 @@ export function saveFoodRecord(food: Omit<FoodRecord, "id" | "createdAt"> & { id
   const current = getFoodRecords(true);
   const now = Date.now();
   if (food.id) {
-    const updated = current.map((f) => (f.id === food.id ? { ...f, ...food } : f));
+    let savedItem: FoodRecord | null = null;
+    const updated = current.map((f) => {
+      if (f.id === food.id) {
+        savedItem = { ...f, ...food };
+        return savedItem;
+      }
+      return f;
+    });
     safeSetItem(STORAGE_KEYS.FOOD, updated);
-    return { ...food, id: food.id, createdAt: now } as FoodRecord;
+    const result = savedItem || ({ ...food, id: food.id, createdAt: now } as FoodRecord);
+    pushCloudRecord("foods", result.id, result);
+    return result;
   }
   const newFood: FoodRecord = {
     ...food,
@@ -134,18 +162,28 @@ export function saveFoodRecord(food: Omit<FoodRecord, "id" | "createdAt"> & { id
   };
   const updated = [newFood, ...current];
   safeSetItem(STORAGE_KEYS.FOOD, updated);
+  pushCloudRecord("foods", newFood.id, newFood);
   return newFood;
 }
 
 export function deleteFoodRecord(id: string): void {
   const current = getFoodRecords(true);
   safeSetItem(STORAGE_KEYS.FOOD, current.filter((f) => f.id !== id));
+  deleteCloudRecord("foods", id);
 }
 
 export function toggleFoodWishlist(id: string): void {
   const current = getFoodRecords(true);
-  const updated = current.map((f) => (f.id === id ? { ...f, isWishlist: !f.isWishlist } : f));
+  let targetItem: FoodRecord | null = null;
+  const updated = current.map((f) => {
+    if (f.id === id) {
+      targetItem = { ...f, isWishlist: !f.isWishlist };
+      return targetItem;
+    }
+    return f;
+  });
   safeSetItem(STORAGE_KEYS.FOOD, updated);
+  if (targetItem) pushCloudRecord("foods", id, targetItem);
 }
 
 // ==================== 3. 礼物与惊喜博物馆 ====================
@@ -159,9 +197,18 @@ export function saveGiftRecord(gift: Omit<GiftRecord, "id" | "createdAt"> & { id
   const current = getGiftRecords(true);
   const now = Date.now();
   if (gift.id) {
-    const updated = current.map((g) => (g.id === gift.id ? { ...g, ...gift } : g));
+    let savedItem: GiftRecord | null = null;
+    const updated = current.map((g) => {
+      if (g.id === gift.id) {
+        savedItem = { ...g, ...gift };
+        return savedItem;
+      }
+      return g;
+    });
     safeSetItem(STORAGE_KEYS.GIFTS, updated);
-    return { ...gift, id: gift.id, createdAt: now } as GiftRecord;
+    const result = savedItem || ({ ...gift, id: gift.id, createdAt: now } as GiftRecord);
+    pushCloudRecord("gifts", result.id, result);
+    return result;
   }
   const newGift: GiftRecord = {
     ...gift,
@@ -170,12 +217,14 @@ export function saveGiftRecord(gift: Omit<GiftRecord, "id" | "createdAt"> & { id
   };
   const updated = [newGift, ...current];
   safeSetItem(STORAGE_KEYS.GIFTS, updated);
+  pushCloudRecord("gifts", newGift.id, newGift);
   return newGift;
 }
 
 export function deleteGiftRecord(id: string): void {
   const current = getGiftRecords(true);
   safeSetItem(STORAGE_KEYS.GIFTS, current.filter((g) => g.id !== id));
+  deleteCloudRecord("gifts", id);
 }
 
 // ==================== 4. 100件小事 ====================
@@ -189,9 +238,18 @@ export function saveWishItem(wish: Omit<WishItem, "id" | "createdAt"> & { id?: s
   const current = getWishItems(true);
   const now = Date.now();
   if (wish.id) {
-    const updated = current.map((w) => (w.id === wish.id ? { ...w, ...wish } : w));
+    let savedItem: WishItem | null = null;
+    const updated = current.map((w) => {
+      if (w.id === wish.id) {
+        savedItem = { ...w, ...wish };
+        return savedItem;
+      }
+      return w;
+    });
     safeSetItem(STORAGE_KEYS.WISHES, updated);
-    return { ...wish, id: wish.id, createdAt: now } as WishItem;
+    const result = savedItem || ({ ...wish, id: wish.id, createdAt: now } as WishItem);
+    pushCloudRecord("wishes", result.id, result);
+    return result;
   }
   const newWish: WishItem = {
     ...wish,
@@ -200,6 +258,7 @@ export function saveWishItem(wish: Omit<WishItem, "id" | "createdAt"> & { id?: s
   };
   const updated = [newWish, ...current];
   safeSetItem(STORAGE_KEYS.WISHES, updated);
+  pushCloudRecord("wishes", newWish.id, newWish);
   return newWish;
 }
 
@@ -209,24 +268,28 @@ export function updateWishStatus(
   extra?: { completedDate?: string; completionPhoto?: string; reflection?: string }
 ): void {
   const current = getWishItems(true);
+  let targetItem: WishItem | null = null;
   const updated = current.map((w) => {
     if (w.id === id) {
-      return {
+      targetItem = {
         ...w,
         status,
         ...(status === "completed" ? { completedDate: extra?.completedDate || new Date().toISOString().split("T")[0] } : {}),
         ...(extra?.completionPhoto ? { completionPhoto: extra.completionPhoto } : {}),
         ...(extra?.reflection ? { reflection: extra.reflection } : {}),
       };
+      return targetItem;
     }
     return w;
   });
   safeSetItem(STORAGE_KEYS.WISHES, updated);
+  if (targetItem) pushCloudRecord("wishes", id, targetItem);
 }
 
 export function deleteWishItem(id: string): void {
   const current = getWishItems(true);
   safeSetItem(STORAGE_KEYS.WISHES, current.filter((w) => w.id !== id));
+  deleteCloudRecord("wishes", id);
 }
 
 // ==================== 5. 恋爱日记 ====================
@@ -240,9 +303,18 @@ export function saveDiary(diary: Omit<DiaryEntry, "id" | "createdAt"> & { id?: s
   const current = getDiaries(true);
   const now = Date.now();
   if (diary.id) {
-    const updated = current.map((d) => (d.id === diary.id ? { ...d, ...diary } : d));
+    let savedItem: DiaryEntry | null = null;
+    const updated = current.map((d) => {
+      if (d.id === diary.id) {
+        savedItem = { ...d, ...diary };
+        return savedItem;
+      }
+      return d;
+    });
     safeSetItem(STORAGE_KEYS.DIARIES, updated);
-    return { ...diary, id: diary.id, createdAt: now } as DiaryEntry;
+    const result = savedItem || ({ ...diary, id: diary.id, createdAt: now } as DiaryEntry);
+    pushCloudRecord("diaries", result.id, result);
+    return result;
   }
   const newDiary: DiaryEntry = {
     ...diary,
@@ -251,12 +323,14 @@ export function saveDiary(diary: Omit<DiaryEntry, "id" | "createdAt"> & { id?: s
   };
   const updated = [newDiary, ...current];
   safeSetItem(STORAGE_KEYS.DIARIES, updated);
+  pushCloudRecord("diaries", newDiary.id, newDiary);
   return newDiary;
 }
 
 export function deleteDiary(id: string): void {
   const current = getDiaries(true);
   safeSetItem(STORAGE_KEYS.DIARIES, current.filter((d) => d.id !== id));
+  deleteCloudRecord("diaries", id);
 }
 
 // ==================== 6. 专属恋爱星空 ====================
@@ -269,9 +343,18 @@ export function getStarMemories(isAuthenticated = false): StarMemory[] {
 export function saveStarMemory(star: Omit<StarMemory, "id"> & { id?: string }): StarMemory {
   const current = getStarMemories(true);
   if (star.id) {
-    const updated = current.map((s) => (s.id === star.id ? { ...s, ...star } : s));
+    let savedItem: StarMemory | null = null;
+    const updated = current.map((s) => {
+      if (s.id === star.id) {
+        savedItem = { ...s, ...star };
+        return savedItem;
+      }
+      return s;
+    });
     safeSetItem(STORAGE_KEYS.STARS, updated);
-    return star as StarMemory;
+    const result = savedItem || (star as StarMemory);
+    pushCloudRecord("stars", result.id, result);
+    return result;
   }
   const newStar: StarMemory = {
     ...star,
@@ -279,12 +362,14 @@ export function saveStarMemory(star: Omit<StarMemory, "id"> & { id?: string }): 
   };
   const updated = [...current, newStar];
   safeSetItem(STORAGE_KEYS.STARS, updated);
+  pushCloudRecord("stars", newStar.id, newStar);
   return newStar;
 }
 
 export function deleteStarMemory(id: string): void {
   const current = getStarMemories(true);
   safeSetItem(STORAGE_KEYS.STARS, current.filter((s) => s.id !== id));
+  deleteCloudRecord("stars", id);
 }
 
 // ==================== 7. 时光信箱 ====================
@@ -315,6 +400,7 @@ export function saveTimeCapsule(capsule: Omit<TimeCapsule, "id" | "isSealed"> & 
   } else {
     safeSetItem(STORAGE_KEYS.CAPSULES, [fullCapsule, ...current]);
   }
+  pushCloudRecord("capsules", fullCapsule.id, fullCapsule);
   return fullCapsule;
 }
 
@@ -340,13 +426,14 @@ export function addMissCount(partner: 'partner1' | 'partner2'): { p1: number; p2
   if (partner === 'partner1') miss.p1 += 1;
   else miss.p2 += 1;
   safeSetItem(STORAGE_KEYS.MISS_COUNT, miss);
+  pushCloudMissEvent(partner);
   return miss;
 }
 
 export function addSecretNote(author: string, content: string, color?: string): SecretNote {
   const current = safeGetItem<SecretNote[]>(STORAGE_KEYS.NOTES, initialNotes);
   const newNote: SecretNote = {
-    id: `note-${Date.now()}`,
+    id: `note-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
     author,
     content,
     color: color || "from-rose-50 to-pink-100 border-rose-200 text-rose-800",
@@ -355,6 +442,7 @@ export function addSecretNote(author: string, content: string, color?: string): 
   };
   const updated = [newNote, ...current];
   safeSetItem(STORAGE_KEYS.NOTES, updated);
+  pushCloudRecord("notes", newNote.id, newNote);
   return newNote;
 }
 

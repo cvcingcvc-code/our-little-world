@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { verifyPasscode, setClientAuth } from "@/lib/auth";
+import { pullCloudSnapshot } from "@/lib/cloudSync";
 
 interface AppContextType {
   // 权限与模式
@@ -17,7 +18,8 @@ interface AppContextType {
   toggleLowPerformance: () => void;
   isBgmPlaying: boolean;
   toggleBgm: () => void;
-  // 数据更新通知
+  // 数据更新通知与云同步状态
+  isCloudSynced: boolean;
   refreshKey: number;
   triggerRefresh: () => void;
 }
@@ -31,9 +33,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [isSnowing, setIsSnowing] = useState<boolean>(true);
   const [isLowPerformance, setIsLowPerformance] = useState<boolean>(false);
   const [isBgmPlaying, setIsBgmPlaying] = useState<boolean>(false);
+  const [isCloudSynced, setIsCloudSynced] = useState<boolean>(false);
   const [refreshKey, setRefreshKey] = useState<number>(0);
 
-  // 初始化读取本地视觉偏好（登录态始终保持直登专属体验）
+  // 初始化读取本地视觉偏好 + 自动同步 Netlify 云端双人共享数据
   useEffect(() => {
     setClientAuth(true);
     setIsAuthenticated(true);
@@ -46,6 +49,35 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     const savedPerf = localStorage.getItem("olw_theme_low_perf");
     if (savedPerf) setIsLowPerformance(savedPerf === "true");
+
+    let active = true;
+    const syncNow = async () => {
+      const synced = await pullCloudSnapshot();
+      if (active && synced) {
+        setIsCloudSynced(true);
+        setRefreshKey((k) => k + 1);
+      }
+    };
+
+    void syncNow();
+
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void syncNow();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void syncNow();
+      }
+    }, 25000);
+
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.clearInterval(intervalId);
+    };
   }, []);
 
   const login = (passcode: string): boolean => {
@@ -112,6 +144,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         toggleLowPerformance,
         isBgmPlaying,
         toggleBgm,
+        isCloudSynced,
         refreshKey,
         triggerRefresh,
       }}

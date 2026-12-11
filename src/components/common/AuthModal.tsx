@@ -19,7 +19,7 @@ export default function AuthModal({
   isOpen: boolean;
   onClose: () => void;
 }) {
-  const { triggerRefresh } = useApp();
+  const { triggerRefresh, isCloudSynced } = useApp();
 
   const [customStartDate, setCustomStartDate] = useState("");
   const [partner1, setPartner1] = useState("");
@@ -124,13 +124,21 @@ export default function AuthModal({
           </form>
         </div>
 
-        {/* 数据隐私说明 */}
+        {/* 数据同步与隐私说明 */}
         <div className="p-3.5 rounded-2xl bg-[var(--theme-surface-glass)] border border-[#F6A9CD]/40 text-xs text-[var(--theme-text-secondary)] space-y-1 leading-relaxed">
           <div className="flex items-center gap-1.5 text-[var(--theme-text-primary)] font-medium">
             <ShieldAlert className="w-4 h-4 text-[#F47FA9] shrink-0" />
-            <span>本地存储与隐私说明</span>
+            <span>{isCloudSynced ? "☁️ 双人云端实时共享已开启" : "本地存储与隐私说明"}</span>
           </div>
-          <p>• 您上传的照片、日记与星辰回忆均仅保存在当前浏览器的本地存储中，不会上传到 GitHub 仓库或泄露给他人。</p>
+          {isCloudSynced ? (
+            <p>
+              • 当前运行于 Netlify 云端空间，你和 TA 在各自手机或电脑上传的照片、星辰与心愿均实时保存在专属云端，双方打开即可同步看到（绝不会提交到公开 GitHub 仓库）。
+            </p>
+          ) : (
+            <p>
+              • 您上传的照片、日记与星辰回忆保存在当前浏览器的本地存储中，不会上传到 GitHub 仓库。
+            </p>
+          )}
         </div>
       </div>
     </RomanticModal>

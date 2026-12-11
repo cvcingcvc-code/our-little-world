@@ -1,5 +1,6 @@
 import { getStore } from "@netlify/blobs";
 import type { Config } from "@netlify/functions";
+import { verifySessionRequest } from "./lib/auth";
 
 const ALLOWED_IMAGE_TYPES = new Set([
   "image/webp",
@@ -69,6 +70,19 @@ function detectImageMime(buffer: ArrayBuffer): string | null {
 
 const mediaHandler = async (req: Request) => {
   try {
+    if (!verifySessionRequest(req)) {
+      return Response.json(
+        { error: "Unauthorized: 请先通过双人专属暗号解锁" },
+        {
+          status: 401,
+          headers: {
+            ...SECURITY_HEADERS,
+            "cache-control": "no-store",
+          },
+        }
+      );
+    }
+
     const store = getStore({ name: "olw-media", consistency: "strong" });
     const url = new URL(req.url);
 
@@ -101,7 +115,7 @@ const mediaHandler = async (req: Request) => {
           ...SECURITY_HEADERS,
           "content-type": contentType,
           "content-disposition": "inline",
-          "cache-control": "public, max-age=31536000, immutable",
+          "cache-control": "private, max-age=31536000, immutable",
         },
       });
     }

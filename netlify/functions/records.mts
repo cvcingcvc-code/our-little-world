@@ -1,5 +1,6 @@
 import { getStore } from "@netlify/blobs";
 import type { Config } from "@netlify/functions";
+import { verifySessionRequest } from "./lib/auth";
 
 const RECORD_COLLECTIONS = new Set([
   "photos",
@@ -50,6 +51,13 @@ function sanitizePayload(value: unknown, depth = 0): unknown {
 
 const recordsHandler = async (req: Request) => {
   try {
+    if (!verifySessionRequest(req)) {
+      return Response.json(
+        { error: "Unauthorized: 请先通过双人专属暗号解锁" },
+        { status: 401, headers: JSON_SECURITY_HEADERS }
+      );
+    }
+
     const store = getStore({ name: "olw-records", consistency: "strong" });
     const url = new URL(req.url);
 

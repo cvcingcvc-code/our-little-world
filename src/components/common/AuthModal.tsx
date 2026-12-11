@@ -8,6 +8,7 @@ import {
   ShieldAlert,
   CheckCircle2,
   Calendar,
+  Lock,
 } from "lucide-react";
 import { getActiveSiteConfig, saveActiveSiteStartDate, saveActiveCoupleNames } from "@/config/site";
 import RomanticModal from "./RomanticModal";
@@ -19,7 +20,7 @@ export default function AuthModal({
   isOpen: boolean;
   onClose: () => void;
 }) {
-  const { triggerRefresh, isCloudSynced } = useApp();
+  const { triggerRefresh, isCloudSynced, isAuthRequired, lockSpace } = useApp();
 
   const [customStartDate, setCustomStartDate] = useState("");
   const [partner1, setPartner1] = useState("");
@@ -64,7 +65,11 @@ export default function AuthModal({
       isOpen={isOpen}
       onClose={onClose}
       title="双人专属空间 · 纪念设置"
-      subtitle="已取消访客登录限制，打开网站即可直接体验上传照片、点亮星辰与全部管理功能。"
+      subtitle={
+        isAuthRequired
+          ? "已通过服务端双人专属暗号认证，所有云端照片与回忆均受加密会话保护。"
+          : "打开网站即可体验上传照片、点亮星辰与全部管理功能。"
+      }
       badgeText="♡ OUR LITTLE WORLD"
       maxWidth="max-w-lg"
     >
@@ -148,7 +153,7 @@ export default function AuthModal({
           </div>
           {isCloudSynced ? (
             <p>
-              • 当前运行于 Netlify 云端空间，你和 TA 在各自手机或电脑上传的照片、星辰与心愿均实时保存在专属云端，双方打开即可同步看到（绝不会提交到公开 GitHub 仓库）。
+              • 当前运行于 Netlify 加密云端空间，你和 TA 在各自手机或电脑上传的照片、星辰与心愿均受服务端密码墙保护，未输入暗号的外人无法查看或读取任何图片与数据。
             </p>
           ) : (
             <p>
@@ -156,6 +161,21 @@ export default function AuthModal({
             </p>
           )}
         </div>
+
+        {/* 服务端密码墙退出锁定按钮 */}
+        {isAuthRequired && (
+          <button
+            type="button"
+            onClick={async () => {
+              onClose();
+              await lockSpace();
+            }}
+            className="w-full py-2.5 rounded-full border border-rose-400/50 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-200 text-xs font-serif-sc font-medium transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+          >
+            <Lock className="w-3.5 h-3.5" />
+            <span>锁定小世界并退出当前设备</span>
+          </button>
+        )}
       </div>
     </RomanticModal>
   );

@@ -8,6 +8,7 @@ import Snowfall from "@/components/common/Snowfall";
 import FairyCursorTrail from "@/components/common/FairyCursorTrail";
 import BackgroundAudio from "@/components/common/BackgroundAudio";
 import OpeningCurtain from "@/components/common/OpeningCurtain";
+import PasswordGate from "@/components/common/PasswordGate";
 
 // 10 大核心业务模块视图
 import HomeView from "@/components/views/HomeView";
@@ -24,7 +25,7 @@ import InteractiveView from "@/components/views/InteractiveView";
 import { Heart, Sparkles } from "lucide-react";
 
 export default function AppHome() {
-  const { isNightMode } = useApp();
+  const { isNightMode, isAuthChecking, isAuthRequired, isUnlocked } = useApp();
   const [activeTab, setActiveTab] = useState<NavTab>("home");
 
   // 同步 dark 属性到 html 根元素
@@ -35,6 +36,34 @@ export default function AppHome() {
       document.documentElement.classList.remove("dark");
     }
   }, [isNightMode]);
+
+  // 正在核验服务端安全会话，避免渲染任何私密页面内容
+  if (isAuthChecking) {
+    return (
+      <div className="relative min-h-dvh w-full flex items-center justify-center text-[var(--theme-text-primary)] overflow-x-hidden">
+        <GlobalBackground />
+        <Snowfall />
+        <div className="relative z-20 flex flex-col items-center gap-3 px-6 py-5 rounded-3xl bg-white/65 dark:bg-[#241E3F]/75 backdrop-blur-xl border border-[#F6A9CD]/45 shadow-lg">
+          <Heart className="w-6 h-6 text-[#F47FA9] fill-[#F47FA9] animate-pulse" />
+          <span className="text-xs font-serif-sc tracking-widest text-[var(--theme-text-secondary)]">
+            正在开启冬日秘境...
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  // 服务端密码墙锁定状态：仅渲染梦幻星空背景与全屏密码门禁，不挂载任何主业务视图
+  if (isAuthRequired && !isUnlocked) {
+    return (
+      <div className="relative min-h-dvh w-full flex flex-col justify-between text-[var(--theme-text-primary)] overflow-x-hidden">
+        <GlobalBackground />
+        <Snowfall />
+        <FairyCursorTrail />
+        <PasswordGate />
+      </div>
+    );
+  }
 
   return (
     <div className="relative min-h-dvh w-full flex flex-col justify-between transition-colors duration-500 text-[var(--theme-text-primary)] overflow-x-hidden">

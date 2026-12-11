@@ -1,12 +1,22 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { verifyPasscode, setClientAuth } from "@/lib/auth";
-import { pullCloudSnapshot } from "@/lib/cloudSync";
+import {
+  pullCloudSnapshot,
+  checkCloudAuthSession,
+  loginWithServerPasscode,
+  logoutServerSession,
+} from "@/lib/cloudSync";
 
 interface AppContextType {
-  // 权限与模式
+  // 权限与服务端密码墙状态
   isAuthenticated: boolean;
+  isAuthChecking: boolean;
+  isAuthRequired: boolean;
+  isUnlocked: boolean;
+  unlockWithPasscode: (passcode: string) => Promise<{ ok: boolean; error?: string }>;
+  lockSpace: () => Promise<void>;
   login: (passcode: string) => boolean;
   logout: () => void;
   // 视觉与体验控制
@@ -27,8 +37,10 @@ interface AppContextType {
 const AppContext = createContext<AppContextType | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  // 已取消访客模式限制，访问即直接进入完整双人专属体验状态
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(true);
+  const [isAuthChecking, setIsAuthChecking] = useState<boolean>(true);
+  const [isAuthRequired, setIsAuthRequired] = useState<boolean>(false);
+  const [isUnlocked, setIsUnlocked] = useState<boolean>(false);
   const [isNightMode, setIsNightMode] = useState<boolean>(false);
   const [isSnowing, setIsSnowing] = useState<boolean>(true);
   const [isLowPerformance, setIsLowPerformance] = useState<boolean>(false);
@@ -36,11 +48,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [isCloudSynced, setIsCloudSynced] = useState<boolean>(false);
   const [refreshKey, setRefreshKey] = useState<number>(0);
 
-  // 初始化读取本地视觉偏好 + 自动同步 Netlify 云端双人共享数据
-  useEffect(() => {
-    setClientAuth(true);
-    setIsAuthenticated(true);
+  const triggerRefresh = useCallback(() => {
+    setRefreshKey((k) => k + 1);
+  }, []);
 
+  // 1. 初始化视觉偏好 + 探测服务端密码墙状态
+  useEffect(() => {
     const savedNight = localStorage.getItem("olw_theme_night");
     if (savedNight) setIsNightMode(savedNight === "true");
 
@@ -49,6 +62,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     const savedPerf = localStorage.getItem("olw_theme_low_perf");
     if (savedPerf) setIsLowPerformance(savedPerf === "true");
+
+    let active = true;
+    const initAuth = async () => {
+      const status = await checkCloudAuthSession();
+      if (!active) return;
+
+      setIsAuthRequired(status.authRequired);
+      setIsUnlocked(status.authenticated);
+      setIsAuthenticated(status.authenticated);
+      setClientAuth(status.authenticated);
+      setIsAuthChecking(false);
+    };
+
+    void initAuth();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // 2. 仅在服务端鉴权通过（或无后端静态环境）时才拉取云端数据与轮询同步
+  useEffect(() => {
+    if (isAuthChecking || !isUnlocked) return;
 
     let active = true;
     const syncNow = async () => {
@@ -78,6 +113,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       document.removeEventListener("visibilitychange", onVisibility);
       window.clearInterval(intervalId);
     };
+  }, [isAuthChecking, isUnlocked]);
+
+  const unlockWithPasscode = useCallback(async (passcode: string) => {
+    const result = await loginWithServerPasscode(passcode);
+    if (result.ok) {
+      setClientAuth(true);
+      setIsAuthenticated(true);
+      setIsUnlocked(true);
+      const synced = await pullCloudSnapshot();
+      if (synced) setIsCloudSynced(true);
+      setRefreshKey((k) => k + 1);
+    }
+    return result;
+  }, []);
+
+  const lockSpace = useCallback(async () => {
+    await logoutServerSession();
+    setClientAuth(false);
+    setIsAuthenticated(false);
+    setIsUnlocked(false);
+    setIsCloudSynced(false);
+    setRefreshKey((k) => k + 1);
   }, []);
 
   const login = (passcode: string): boolean => {
@@ -116,7 +173,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setIsLowPerformance((prev) => {
       const next = !prev;
       localStorage.setItem("olw_theme_low_perf", String(next));
-      // 开启性能模式时自动关闭高频动效
       if (next) setIsSnowing(false);
       return next;
     });
@@ -126,14 +182,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setIsBgmPlaying((prev) => !prev);
   };
 
-  const triggerRefresh = () => {
-    setRefreshKey((k) => k + 1);
-  };
-
   return (
     <AppContext.Provider
       value={{
         isAuthenticated,
+        isAuthChecking,
+        isAuthRequired,
+        isUnlocked,
+        unlockWithPasscode,
+        lockSpace,
         login,
         logout,
         isNightMode,

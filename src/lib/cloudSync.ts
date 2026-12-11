@@ -55,6 +55,108 @@ function isProbablyStaticGithubPages(): boolean {
 }
 
 /**
+ * 退出登录或未通过服务端鉴权时，清空本机本地缓存中的私人记录，避免在公共设备上残留
+ */
+export function clearLocalCoupleCache(): void {
+  if (typeof window === "undefined") return;
+  Object.values(CLOUD_STORAGE_KEYS).forEach((key) => localStorage.removeItem(key));
+  Object.values(SITE_STORAGE_KEYS).forEach((key) => localStorage.removeItem(key));
+}
+
+export interface CloudAuthStatus {
+  authRequired: boolean;
+  authenticated: boolean;
+  configured: boolean;
+}
+
+/**
+ * 探测服务端是否开启双人密码墙以及当前浏览器 Cookie 会话是否已认证
+ */
+export async function checkCloudAuthSession(): Promise<CloudAuthStatus> {
+  if (typeof window === "undefined" || isProbablyStaticGithubPages()) {
+    return { authRequired: false, authenticated: true, configured: false };
+  }
+
+  try {
+    const res = await fetch("/api/auth", {
+      method: "GET",
+      cache: "no-store",
+      credentials: "same-origin",
+    });
+
+    if (res.status === 404 || res.status === 405) {
+      // 纯静态环境（如 GitHub Pages / 本地静态预览），无服务端鉴权接口
+      return { authRequired: false, authenticated: true, configured: false };
+    }
+
+    if (!res.ok) {
+      return { authRequired: true, authenticated: false, configured: true };
+    }
+
+    const data = (await res.json()) as {
+      authRequired?: boolean;
+      authenticated?: boolean;
+      configured?: boolean;
+    };
+
+    const authRequired = Boolean(data.authRequired);
+    const authenticated = Boolean(data.authenticated);
+    if (authRequired && !authenticated) {
+      clearLocalCoupleCache();
+    }
+
+    return {
+      authRequired,
+      authenticated,
+      configured: data.configured !== false,
+    };
+  } catch {
+    return { authRequired: false, authenticated: true, configured: false };
+  }
+}
+
+/**
+ * 向服务端提交双人专属暗号并换取 30 天 HttpOnly 安全会话 Cookie
+ */
+export async function loginWithServerPasscode(
+  passcode: string
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch("/api/auth", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ action: "login", passcode }),
+    });
+    const data = (await res.json()) as { ok?: boolean; error?: string };
+    if (res.ok && data.ok) {
+      cloudSupported = true;
+      return { ok: true };
+    }
+    return { ok: false, error: data.error || "暗号验证失败，请重试" };
+  } catch {
+    return { ok: false, error: "网络连接异常，请稍后再试" };
+  }
+}
+
+/**
+ * 通知服务端清除 HttpOnly 会话 Cookie，并清理当前设备的本地敏感缓存
+ */
+export async function logoutServerSession(): Promise<void> {
+  clearLocalCoupleCache();
+  try {
+    await fetch("/api/auth", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ action: "logout" }),
+    });
+  } catch {
+    // 忽略退出时的瞬时网络异常
+  }
+}
+
+/**
  * 将压缩后的 DataURL 上传至 Netlify Blobs 媒体库，返回轻量永久 URL；
  * 若当前环境不支持云函数，则无损回退原 DataURL。
  */
